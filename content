@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+
+# ============================
+# Content Notes CLI
+# ============================
+# A simple CLI program to store notes about watched content
+# (anime, animation, serials, movie, documentary)
+# Data is stored in JSON format.
+#
+# Requirements:
+# - bash 4+
+# - jq (for JSON handling)
+# ============================
+
+DATA_FILE="$HOME/Documents/movies-serials-anime.json"
+DEFAULT_EXPORT_PATH="$HOME/Desktop/content-notes"
+
+CATEGORIES=("anime" "animation" "serials" "movie" "documentary")
+
+# ----------------------------
+# Initialize data file if not exists
+# ----------------------------
+init_storage() {
+    if [[ ! -f "$DATA_FILE" ]]; then
+        echo "[]" > "$DATA_FILE"
+    fi
+}
+
+# ----------------------------
+# Short description (shown on start)
+# ----------------------------
+show_intro() {
+    cat <<EOF
+Content Notes CLI
+-----------------
+A small terminal tool to store notes about movies, anime, serials, etc.
+
+Your data will be stored in "$HOME/Documents/movies-serials-anime.json"
+
+Main actions:
+- Add a new record
+- Show saved records
+- Export records to a text file
+
+Run with --help to see all options.
+
+EOF
+}
+
+# ----------------------------
+# Help message
+# ----------------------------
+show_help() {
+    cat <<EOF
+Usage:
+  content [command]
+
+Commands:
+  add                 Create a new record (interactive)
+  list                Show all saved records
+  export              Export records to a text file
+  -h, --help          Show this help message
+
+Details:
+- Records are stored in JSON format
+- Each record contains:
+    category (required)
+    name     (required)
+    year     (optional)
+- Your data will be stored in "$HOME/Documents/movies-serials-anime.json"
+
+Export:
+- You can choose where to save the exported text file
+- If no path is provided, file is saved to:
+  $DEFAULT_EXPORT_PATH
+
+Example:
+  ./content add
+  ./content list
+  ./content export
+EOF
+}
+
+# ----------------------------
+# Category selection menu
+# ----------------------------
+select_category() {
+    echo "Select a category:" >&2
+    select cat in "${CATEGORIES[@]}"; do
+        if [[ -n "$cat" ]]; then
+            echo "$cat"
+            return 0
+        else
+            echo "Invalid selection. Try again." >&2
+        fi
+    done
+}
+
+# ----------------------------
+# Add a new record
+# ----------------------------
+add_record() {
+    init_storage
+
+    category=$(select_category)
+
+    # Required field: name
+    read -rp "Enter name (required): " name
+    if [[ -z "$name" ]]; then
+        echo "Error: name cannot be empty."
+        exit 1
+    fi
+
+    # Optional field: year
+    read -rp "Enter year (optional): " year
+    if [[ -n "$year" && ! "$year" =~ ^[0-9]{4}$ ]]; then
+        echo "Error: year must be a 4-digit number."
+        exit 1
+    fi
+
+    # Build JSON object
+    if [[ -n "$year" ]]; then
+        new_record=$(jq -n \
+            --arg category "$category" \
+            --arg name "$name" \
+            --arg year "$year" \
+            '{category:$category, name:$name, year:$year}')
+    else
+        new_record=$(jq -n \
+            --arg category "$category" \
+            --arg name "$name" \
+            '{category:$category, name:$name}')
+    fi
+
+    # Append record to JSON file
+    tmp_file=$(mktemp)
+    jq ". + [$new_record]" "$DATA_FILE" > "$tmp_file" && mv "$tmp_file" "$DATA_FILE"
+
+    echo "Record successfully created:"
+    echo "  Category: $category"
+    echo "  Name:     $name"
+    echo "  Year:     ${year:-N/A}"
+}
+
+# ----------------------------
+# List all records
+# ----------------------------
+list_records() {
+    init_storage
+
+    # Check if there are any records
+    if [[ $(jq length "$DATA_FILE") -eq 0 ]]; then
+        echo "No results available"
+        exit 0
+    fi
+
+    echo "Saved content:"
+    echo "--------------"
+
+    # Pretty-print each record with numbering
+    jq -r '
+        to_entries[] |
+        "\(.key + 1). [\(.value.category)] \(.value.name) (\(.value.year // "N/A"))"
+    ' "$DATA_FILE"
+}
+
+# ----------------------------
+# Export records to text file
+# ----------------------------
+export_records() {
+    init_storage
+
+    if [[ $(jq length "$DATA_FILE") -eq 0 ]]; then
+        echo "No results available"
+        exit 0
+    fi
+
+    read -rp "Enter path to save export file: " export_path
+
+    # Use default path if empty
+    if [[ -z "$export_path" ]]; then
+        export_path="$DEFAULT_EXPORT_PATH"
+    fi
+
+    if [[ -z "$export_path" ]]; then
+        echo "Error: path cannot be empty."
+        exit 1
+    fi
+
+    {
+        echo "Content Notes Export"
+        echo "===================="
+        jq -r '.[] | "- Category: \(.category)\n  Name: \(.name)\n  Year: \(.year // "N/A")\n"' "$DATA_FILE"
+    } > "$export_path"
+
+    echo "Export completed successfully:"
+    echo "  File: $export_path"
+}
+
+# ----------------------------
+# Main program logic
+# ----------------------------
+case "$1" in
+    add)
+        show_intro
+        add_record
+        ;;
+    list)
+        list_records
+        ;;
+    export)
+        export_records
+        ;;
+    -h|--help)
+        show_help
+        ;;
+    "")
+        show_intro
+        ;;
+    *)
+        echo "Unknown command: $1"
+        echo "Use --help to see available commands."
+        exit 1
+        ;;
+esac
