@@ -12,6 +12,7 @@
 # - jq (for JSON handling)
 # ============================
 
+VERSION="0.1.0"
 DATA_FILE="$HOME/Documents/movies-serials-anime.json"
 DEFAULT_EXPORT_PATH="$HOME/Desktop/content-notes"
 
@@ -27,12 +28,19 @@ init_storage() {
 }
 
 # ----------------------------
+# Show program version
+# ----------------------------
+show_version() {
+    echo "Content Notes CLI v$VERSION"
+}
+
+# ----------------------------
 # Short description (shown on start)
 # ----------------------------
 show_intro() {
     cat <<EOF
-Content Notes CLI
------------------
+Content Notes CLI v$VERSION
+---------------------------
 A small terminal tool to store notes about movies, anime, serials, etc.
 
 Your data will be stored in "$HOME/Documents/movies-serials-anime.json"
@@ -59,6 +67,7 @@ Commands:
   add                 Create a new record (interactive)
   list                Show all saved records
   export              Export records to a text file
+  -v, --version       Show version
   -h, --help          Show this help message
 
 Details:
@@ -210,6 +219,9 @@ case "$1" in
         ;;
     export)
         export_records
+        ;;
+    -v|--version)
+        show_version
         ;;
     -h|--help)
         show_help
