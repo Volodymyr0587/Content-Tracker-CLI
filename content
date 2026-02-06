@@ -12,7 +12,7 @@
 # - jq (for JSON handling)
 # ============================
 
-VERSION="0.1.0"
+VERSION="0.1.1"
 DATA_FILE="$HOME/Documents/movies-serials-anime.json"
 DEFAULT_EXPORT_PATH="$HOME/Desktop/content-notes"
 
