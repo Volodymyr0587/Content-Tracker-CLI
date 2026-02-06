@@ -1,3 +1,5 @@
+![version](https://img.shields.io/badge/version-0.1.1-blue)
+
 # Content Notes CLI
 
 A simple Bash CLI tool to store notes about watched content — **anime, animation, serials, movies, and documentaries.**
